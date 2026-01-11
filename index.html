@@ -1,0 +1,780 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DevProductivity Pro | Engineering Intelligence</title>
+    
+    <!-- Microsoft Enterprise Stack -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        msBlue: '#0078d4',
+                        msBgLight: '#f3f2f1',
+                        msBgDark: '#1b1a19',
+                        msCardDark: '#252423',
+                        msBorderLight: '#edebe9',
+                        msBorderDark: '#323130',
+                        msSuccess: '#107c10',
+                        msError: '#d13438'
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Segoe+UI:wght@300;400;600;700&display=swap');
+        
+        :root { font-family: 'Segoe UI', system-ui, sans-serif; }
+        body { transition: background-color 0.2s, color 0.2s; overflow: hidden; }
+
+        /* Fluent Design Shadows */
+        .ms-card { 
+            border: 1px solid #edebe9; 
+            box-shadow: 0 1.6px 3.6px 0 rgba(0,0,0,0.1), 0 0.3px 0.9px 0 rgba(0,0,0,0.1); 
+            background: white;
+        }
+        .dark .ms-card { background: #252423; border-color: #323130; }
+
+        .sidebar-item.active { 
+            border-left: 3px solid #0078d4; 
+            background: #eff6fc; 
+            color: #0078d4; 
+            font-weight: 600; 
+        }
+        .dark .sidebar-item.active { background: #323130; color: #2899f5; }
+
+        /* Kanban Polish */
+        .kanban-column { min-height: calc(100vh - 200px); }
+        .drag-over { background: rgba(0, 120, 212, 0.05); border-radius: 4px; }
+
+        /* Animations */
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .animate-view { animation: fadeIn 0.3s ease-out forwards; }
+
+        .loader-spin { border-top-color: #0078d4; animation: spin 0.8s linear infinite; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-thumb { background: #ccc; border-radius: 10px; }
+        .dark ::-webkit-scrollbar-thumb { background: #444; }
+    </style>
+</head>
+<body class="h-screen flex flex-col bg-msBgLight text-gray-900 dark:bg-msBgDark dark:text-gray-100">
+
+    <!-- Global Toast Notifications -->
+    <div id="toastContainer" class="fixed bottom-6 right-6 z-[100] space-y-2"></div>
+
+    <!-- Auth Overlay (Microsoft Login Simulation) -->
+    <div id="authOverlay" class="fixed inset-0 bg-[#f2f2f2] dark:bg-msBgDark z-[60] flex flex-col items-center justify-center p-4">
+        <div class="w-full max-w-[440px] p-10 ms-card rounded-sm bg-white dark:bg-msCardDark shadow-lg">
+            <div class="flex items-center mb-6">
+                <div class="grid grid-cols-2 gap-1 w-6 h-6 mr-3">
+                    <div class="bg-[#f25022] w-full h-full"></div>
+                    <div class="bg-[#7fbb00] w-full h-full"></div>
+                    <div class="bg-[#00a4ef] w-full h-full"></div>
+                    <div class="bg-[#ffb900] w-full h-full"></div>
+                </div>
+                <span class="text-xl font-semibold text-[#737373]">Microsoft</span>
+            </div>
+            
+            <div id="loginView">
+                <h2 class="text-2xl font-semibold mb-1" id="authTitle">Sign in</h2>
+                <p class="text-sm mb-6" id="authSubtitle">Use your engineering account</p>
+                
+                <div class="space-y-4">
+                    <div class="relative">
+                        <input type="email" id="loginEmail" class="w-full border-b border-black dark:border-white p-2 text-sm outline-none focus:border-msBlue transition-all dark:bg-transparent" placeholder="Email, phone, or Skype">
+                    </div>
+                    <div id="passwordArea" class="hidden">
+                        <input type="password" id="loginPassword" class="w-full border-b border-black dark:border-white p-2 text-sm outline-none focus:border-msBlue transition-all dark:bg-transparent" placeholder="Password">
+                    </div>
+                </div>
+
+                <div class="mt-8 flex flex-col space-y-4">
+                    <p class="text-xs">No account? <a href="#" onclick="toggleAuthMode()" class="text-msBlue hover:underline">Create one!</a></p>
+                    <p class="text-xs text-msBlue hover:underline cursor-pointer">Can't access your account?</p>
+                </div>
+
+                <div class="mt-10 flex justify-end space-x-2">
+                    <button onclick="handleLoginStep()" id="loginBtn" class="bg-msBlue text-white px-9 py-1.5 text-sm font-semibold hover:brightness-110 transition-all min-w-[100px] flex items-center justify-center">
+                        <span id="loginBtnText">Next</span>
+                        <div id="loginLoader" class="hidden loader-spin rounded-full border-2 border-t-2 h-3 w-3 ml-2"></div>
+                    </button>
+                </div>
+            </div>
+        </div>
+        <div class="w-full max-w-[440px] mt-4 flex justify-end space-x-4">
+            <button class="text-[10px] text-gray-500 hover:underline">Terms of use</button>
+            <button class="text-[10px] text-gray-500 hover:underline">Privacy & cookies</button>
+            <button class="text-[10px] text-gray-500 hover:underline">...</button>
+        </div>
+    </div>
+
+    <!-- Header -->
+    <header class="h-14 bg-msBlue text-white flex items-center px-6 justify-between shrink-0 shadow-md z-50">
+        <div class="flex items-center space-x-6">
+            <div class="flex items-center space-x-2">
+                <i class="fas fa-cubes text-xl"></i>
+                <span class="font-bold text-sm tracking-wide">DEVOPS INTELLIGENCE</span>
+            </div>
+            <div id="connStatus" class="flex items-center space-x-2 bg-black/20 px-3 py-1 rounded-full text-[10px]">
+                <span id="statusIndicator" class="w-2 h-2 bg-green-400 rounded-full animate-pulse"></span>
+                <span id="statusText">LOCAL_READY</span>
+            </div>
+        </div>
+        <div class="flex items-center space-x-4">
+            <button onclick="toggleTheme()" class="hover:bg-blue-700 p-2 rounded transition-all">
+                <i class="fas fa-moon dark:hidden"></i>
+                <i class="fas fa-sun hidden dark:block"></i>
+            </button>
+            <div id="userAlias" class="text-xs bg-white/20 px-3 py-1 rounded font-mono hidden md:block uppercase"></div>
+            <button onclick="logout()" class="text-xs hover:underline opacity-80">Logout</button>
+        </div>
+    </header>
+
+    <div class="flex flex-1 overflow-hidden">
+        <!-- Sidebar -->
+        <aside class="w-64 bg-white dark:bg-msCardDark border-r border-msBorderLight dark:border-msBorderDark flex flex-col shrink-0">
+            <nav class="mt-8 flex-1 space-y-1">
+                <div onclick="switchTab('dashboard')" id="tab-dashboard" class="sidebar-item active px-6 py-3 cursor-pointer text-sm flex items-center transition-all">
+                    <i class="fas fa-tachometer-alt w-5 mr-3"></i> Insights Hub
+                </div>
+                <div onclick="switchTab('board')" id="tab-board" class="sidebar-item px-6 py-3 cursor-pointer text-sm flex items-center transition-all">
+                    <i class="fas fa-columns w-5 mr-3"></i> Kanban Board
+                </div>
+                <div onclick="switchTab('analytics')" id="tab-analytics" class="sidebar-item px-6 py-3 cursor-pointer text-sm flex items-center transition-all">
+                    <i class="fas fa-chart-line w-5 mr-3"></i> Advanced Analytics
+                </div>
+                <div onclick="switchTab('activity')" id="tab-activity" class="sidebar-item px-6 py-3 cursor-pointer text-sm flex items-center transition-all">
+                    <i class="fas fa-stream w-5 mr-3"></i> Activity Feed
+                </div>
+            </nav>
+            <div class="p-6 border-t border-gray-100 dark:border-msBorderDark">
+                <h4 class="text-[10px] font-bold text-msBlue mb-2 uppercase">Sprint Commitment</h4>
+                <div class="space-y-2">
+                    <div class="flex justify-between text-[10px] font-bold">
+                        <span>Velocity</span>
+                        <span id="goalPercent">0%</span>
+                    </div>
+                    <div class="w-full bg-gray-200 dark:bg-gray-700 h-1.5 rounded-full overflow-hidden">
+                        <div id="goalBar" class="bg-msBlue h-full transition-all duration-700" style="width: 0%"></div>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Workspace -->
+        <main class="flex-1 overflow-y-auto p-8 relative scroll-smooth">
+            
+            <!-- Dashboard View -->
+            <div id="view-dashboard" class="space-y-8 animate-view">
+                <div class="flex justify-between items-end">
+                    <div>
+                        <h2 class="text-3xl font-light">Welcome, <span id="welcomeName">Developer</span></h2>
+                        <p class="text-sm text-gray-500">Telemetry-based performance metrics for your active work items.</p>
+                    </div>
+                    <button onclick="openModal()" class="bg-msBlue text-white px-6 py-2 rounded-sm text-sm font-semibold shadow-md hover:brightness-110">
+                        <i class="fas fa-plus mr-2"></i> New Work Item
+                    </button>
+                </div>
+
+                <!-- KPI Metrics -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                    <div class="ms-card p-6 border-l-4 border-l-msBlue">
+                        <div class="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1">Productivity Score</div>
+                        <div class="text-4xl font-light text-msBlue" id="scoreVal">0</div>
+                    </div>
+                    <div class="ms-card p-6">
+                        <div class="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1">Focus Time (Hrs)</div>
+                        <div class="text-4xl font-light" id="focusVal">0.0</div>
+                    </div>
+                    <div class="ms-card p-6">
+                        <div class="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1">Items Resolved</div>
+                        <div class="text-4xl font-light text-msSuccess" id="resolveVal">0</div>
+                    </div>
+                    <div class="ms-card p-6">
+                        <div class="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1">Deep Work Sessions</div>
+                        <div class="text-4xl font-light text-orange-500" id="deepWorkCount">0</div>
+                    </div>
+                </div>
+
+                <!-- Live Performance Charts -->
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                    <div class="ms-card p-6 h-80">
+                        <h3 class="text-xs font-bold text-gray-500 uppercase mb-6 flex items-center">
+                            <i class="fas fa-wave-square mr-2"></i> Focus Intensity Trend
+                        </h3>
+                        <canvas id="velocityChart"></canvas>
+                    </div>
+                    <div class="ms-card p-6 h-80">
+                        <h3 class="text-xs font-bold text-gray-500 uppercase mb-6 flex items-center">
+                            <i class="fas fa-chart-pie mr-2"></i> Priority Mix
+                        </h3>
+                        <canvas id="distChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Kanban Board View -->
+            <div id="view-board" class="hidden h-full flex flex-col animate-view">
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-2xl font-light">Agile Board</h2>
+                    <div class="flex items-center space-x-2 text-[10px] text-gray-400">
+                        <i class="fas fa-sync-alt animate-spin-slow"></i>
+                        <span>Live Sync Enabled</span>
+                    </div>
+                </div>
+                <div class="flex-1 grid grid-cols-1 md:grid-cols-4 gap-6 overflow-x-auto pb-6">
+                    <!-- Columns -->
+                    <div class="kanban-column" id="target-Proposed" ondrop="drop(event, 'Proposed')" ondragover="allowDrop(event)">
+                        <div class="flex justify-between items-center mb-4 border-b-2 border-gray-200 pb-2">
+                            <span class="text-xs font-bold uppercase tracking-wider">Proposed</span>
+                            <span class="bg-gray-100 dark:bg-gray-800 text-[10px] px-2 rounded-full" id="count-Proposed">0</span>
+                        </div>
+                        <div id="col-Proposed" class="space-y-4"></div>
+                    </div>
+                    <div class="kanban-column" id="target-In-Progress" ondrop="drop(event, 'In-Progress')" ondragover="allowDrop(event)">
+                        <div class="flex justify-between items-center mb-4 border-b-2 border-msBlue pb-2">
+                            <span class="text-xs font-bold text-msBlue uppercase tracking-wider">Active Work</span>
+                            <span class="bg-blue-100 text-msBlue text-[10px] px-2 rounded-full" id="count-In-Progress">0</span>
+                        </div>
+                        <div id="col-In-Progress" class="space-y-4"></div>
+                    </div>
+                    <div class="kanban-column" id="target-Resolved" ondrop="drop(event, 'Resolved')" ondragover="allowDrop(event)">
+                        <div class="flex justify-between items-center mb-4 border-b-2 border-orange-400 pb-2">
+                            <span class="text-xs font-bold text-orange-600 uppercase tracking-wider">Resolved</span>
+                            <span class="bg-orange-100 text-orange-600 text-[10px] px-2 rounded-full" id="count-Resolved">0</span>
+                        </div>
+                        <div id="col-Resolved" class="space-y-4"></div>
+                    </div>
+                    <div class="kanban-column" id="target-Completed" ondrop="drop(event, 'Completed')" ondragover="allowDrop(event)">
+                        <div class="flex justify-between items-center mb-4 border-b-2 border-msSuccess pb-2">
+                            <span class="text-xs font-bold text-msSuccess uppercase tracking-wider">Completed</span>
+                            <span class="bg-green-100 text-msSuccess text-[10px] px-2 rounded-full" id="count-Completed">0</span>
+                        </div>
+                        <div id="col-Completed" class="space-y-4"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Activity Feed View -->
+            <div id="view-activity" class="hidden animate-view">
+                <h2 class="text-2xl font-light mb-8">System Activity Feed</h2>
+                <div class="ms-card bg-white dark:bg-msCardDark max-w-4xl mx-auto overflow-hidden">
+                    <div id="activityFeedList" class="divide-y divide-gray-100 dark:divide-msBorderDark max-h-[70vh] overflow-y-auto">
+                        <!-- Items injected here -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Analytics View -->
+            <div id="view-analytics" class="hidden space-y-8 animate-view">
+                <h2 class="text-2xl font-light">Performance Deep Dive</h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                    <div class="ms-card p-6">
+                        <h4 class="text-xs font-bold text-msBlue uppercase mb-6">Tech Area Distribution</h4>
+                        <div class="h-64"><canvas id="areaChart"></canvas></div>
+                    </div>
+                    <div class="ms-card p-6 flex flex-col justify-center items-center">
+                        <div class="text-[10px] font-bold text-gray-400 uppercase mb-4">Focus Efficiency Score</div>
+                        <div class="text-7xl font-light text-msBlue" id="efficiencyVal">0%</div>
+                        <p class="text-xs text-gray-500 mt-4 text-center">Percentage of session spent in active focus mode vs total session time.</p>
+                    </div>
+                </div>
+            </div>
+
+        </main>
+    </div>
+
+    <!-- Modals -->
+    <div id="taskModal" class="fixed inset-0 bg-black/60 z-[100] hidden flex items-center justify-center p-4 backdrop-blur-sm">
+        <div class="bg-white dark:bg-msCardDark w-full max-w-lg rounded shadow-2xl border dark:border-msBorderDark overflow-hidden animate-view">
+            <div class="p-4 border-b dark:border-msBorderDark flex justify-between items-center bg-gray-50 dark:bg-msBgDark">
+                <h3 class="font-bold text-xs uppercase text-msBlue tracking-widest" id="modalTitle">Work Item Config</h3>
+                <button onclick="closeModal()" class="text-gray-400 hover:text-msError"><i class="fas fa-times"></i></button>
+            </div>
+            <form id="taskForm" class="p-8 space-y-6">
+                <input type="hidden" id="editId">
+                <div>
+                    <label class="block text-[10px] font-bold text-gray-500 uppercase mb-2">Title</label>
+                    <input type="text" id="tTitle" required class="w-full border p-2.5 text-sm dark:bg-msBgDark dark:border-msBorderDark focus:ring-1 focus:ring-msBlue outline-none">
+                </div>
+                <div class="grid grid-cols-2 gap-6">
+                    <div>
+                        <label class="block text-[10px] font-bold text-gray-500 uppercase mb-2">Priority</label>
+                        <select id="tPriority" class="w-full border p-2.5 text-sm dark:bg-msBgDark">
+                            <option value="Critical">Critical</option>
+                            <option value="High" selected>High</option>
+                            <option value="Medium">Medium</option>
+                            <option value="Low">Low</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-bold text-gray-500 uppercase mb-2">Tech Area</label>
+                        <input type="text" id="tArea" placeholder="API, UI, DevOps..." class="w-full border p-2.5 text-sm dark:bg-msBgDark">
+                    </div>
+                </div>
+                <div class="flex justify-end space-x-3 pt-4">
+                    <button type="button" onclick="closeModal()" class="px-6 py-2 border text-[11px] font-bold hover:bg-gray-50 transition-all uppercase">Cancel</button>
+                    <button type="submit" id="submitBtn" class="bg-msBlue text-white px-8 py-2 text-[11px] font-bold shadow-lg uppercase transition-all">Save Work Item</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Application Script -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, addDoc, onSnapshot, query, doc, updateDoc, deleteDoc, Timestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Global State
+        let dbMode = 'LOCAL'; 
+        let user = null;
+        let tasks = [];
+        let activeId = null;
+        let timer = null;
+        let charts = {};
+        let sessionStart = Date.now();
+        let isAuthNextStep = false;
+        let authMode = 'SIGN_IN'; // or 'SIGN_UP'
+
+        // 1. App Initialization
+        const initSystem = async () => {
+            let firebaseApp, auth, db;
+            
+            const configRaw = typeof __firebase_config !== 'undefined' ? __firebase_config : null;
+            
+            if (configRaw) {
+                try {
+                    const firebaseConfig = JSON.parse(configRaw);
+                    firebaseApp = initializeApp(firebaseConfig);
+                    auth = getAuth(firebaseApp);
+                    db = getFirestore(firebaseApp);
+                    dbMode = 'CLOUD';
+                    document.getElementById('statusText').textContent = 'AZURE_SYNC_OK';
+                } catch (e) {
+                    enableLocalMode();
+                }
+            } else {
+                enableLocalMode();
+            }
+
+            if (dbMode === 'CLOUD') {
+                onAuthStateChanged(auth, (u) => {
+                    if (u) {
+                        user = u;
+                        document.getElementById('authOverlay').classList.add('hidden');
+                        document.getElementById('userAlias').textContent = u.uid.substring(0,8);
+                        document.getElementById('welcomeName').textContent = "Engineer-" + u.uid.substring(0,4);
+                        startDataSync(db);
+                    } else {
+                        document.getElementById('authOverlay').classList.remove('hidden');
+                    }
+                });
+            } else {
+                // Keep overlay visible for local mode until handleLogin is called
+                document.getElementById('authOverlay').classList.remove('hidden');
+            }
+
+            // Global tab awareness
+            document.addEventListener('visibilitychange', () => {
+                if (document.hidden && activeId) {
+                    toggleTimer(activeId);
+                    showToast("Focus Guard: Auto-paused coding timer.", "info");
+                }
+            });
+        };
+
+        const enableLocalMode = () => {
+            dbMode = 'LOCAL';
+            document.getElementById('statusIndicator').classList.remove('bg-green-400');
+            document.getElementById('statusIndicator').classList.add('bg-blue-400');
+            document.getElementById('statusText').textContent = 'LOCAL_STORAGE_MODE';
+        };
+
+        // 2. Auth Actions
+        window.toggleAuthMode = () => {
+            authMode = authMode === 'SIGN_IN' ? 'SIGN_UP' : 'SIGN_IN';
+            document.getElementById('authTitle').textContent = authMode === 'SIGN_IN' ? 'Sign in' : 'Create account';
+            document.getElementById('authSubtitle').textContent = authMode === 'SIGN_IN' ? 'Use your engineering account' : 'Register for access';
+            document.getElementById('loginBtnText').textContent = 'Next';
+            document.getElementById('passwordArea').classList.add('hidden');
+            isAuthNextStep = false;
+        };
+
+        window.handleLoginStep = async () => {
+            const email = document.getElementById('loginEmail').value;
+            if (!email || !email.includes('@')) {
+                showToast("Please enter a valid work email.", "error");
+                return;
+            }
+
+            if (!isAuthNextStep) {
+                // Move to password step
+                document.getElementById('passwordArea').classList.remove('hidden');
+                document.getElementById('loginBtnText').textContent = authMode === 'SIGN_IN' ? 'Sign in' : 'Register';
+                isAuthNextStep = true;
+                return;
+            }
+
+            // Final Auth Step
+            const password = document.getElementById('loginPassword').value;
+            if (!password || password.length < 6) {
+                showToast("Password must be at least 6 characters.", "error");
+                return;
+            }
+
+            const loader = document.getElementById('loginLoader');
+            const btnText = document.getElementById('loginBtnText');
+            loader.classList.remove('hidden');
+            btnText.classList.add('opacity-0');
+
+            // Simulate Auth delay
+            setTimeout(async () => {
+                if (dbMode === 'CLOUD') {
+                    try {
+                        const auth = getAuth();
+                        await signInAnonymously(auth);
+                    } catch (e) {
+                        showToast("Cloud Auth Failed.", "error");
+                        loader.classList.add('hidden');
+                        btnText.classList.remove('opacity-0');
+                    }
+                } else {
+                    handleLocalAuth(email);
+                }
+            }, 1000);
+        };
+
+        const handleLocalAuth = (email) => {
+            user = { uid: 'local-' + btoa(email).substring(0,8), email };
+            document.getElementById('authOverlay').classList.add('hidden');
+            document.getElementById('userAlias').textContent = user.uid.split('-')[1];
+            document.getElementById('welcomeName').textContent = email.split('@')[0];
+            logActivity("AUTH_SUCCESS", `Logged in as ${email}`);
+            loadLocalData();
+        };
+
+        window.logout = () => {
+            if (dbMode === 'CLOUD') signOut(getAuth());
+            location.reload();
+        };
+
+        // 3. Data Management
+        const startDataSync = (db) => {
+            const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app';
+            const q = query(collection(db, 'artifacts', appId, 'users', user.uid, 'tasks'));
+            onSnapshot(q, (snap) => {
+                tasks = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+                refreshUI();
+            });
+        };
+
+        const loadLocalData = () => {
+            const saved = localStorage.getItem('dev_tasks_v2');
+            tasks = saved ? JSON.parse(saved) : [];
+            refreshUI();
+        };
+
+        const saveToDb = async (payload, id = null) => {
+            if (dbMode === 'CLOUD') {
+                const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app';
+                const firestore = getFirestore();
+                if (id) {
+                    await updateDoc(doc(firestore, 'artifacts', appId, 'users', user.uid, 'tasks', id), payload);
+                } else {
+                    await addDoc(collection(firestore, 'artifacts', appId, 'users', user.uid, 'tasks'), { 
+                        ...payload, status: 'Proposed', timeSpent: 0, createdAt: Timestamp.now() 
+                    });
+                }
+            } else {
+                if (id) {
+                    const idx = tasks.findIndex(t => t.id === id);
+                    tasks[idx] = { ...tasks[idx], ...payload };
+                } else {
+                    tasks.push({ 
+                        id: 'task-' + Date.now(), 
+                        ...payload, 
+                        status: 'Proposed', 
+                        timeSpent: 0, 
+                        createdAt: new Date().toISOString() 
+                    });
+                }
+                localStorage.setItem('dev_tasks_v2', JSON.stringify(tasks));
+                refreshUI();
+            }
+        };
+
+        // 4. UI Rendering
+        window.switchTab = (tab) => {
+            ['dashboard', 'board', 'activity', 'analytics'].forEach(t => {
+                document.getElementById(`view-${t}`).classList.add('hidden');
+                document.getElementById(`tab-${t}`).classList.remove('active');
+            });
+            document.getElementById(`view-${tab}`).classList.remove('hidden');
+            document.getElementById(`tab-${tab}`).classList.add('active');
+            renderCharts();
+        };
+
+        const refreshUI = () => {
+            renderKanban();
+            updateStats();
+            renderCharts();
+        };
+
+        const updateStats = () => {
+            const completed = tasks.filter(t => t.status === 'Completed').length;
+            const totalSecs = tasks.reduce((a, b) => a + (b.timeSpent || 0), 0);
+            const hrs = totalSecs / 3600;
+            const deepWork = tasks.filter(t => t.timeSpent > 3600).length;
+            
+            const sessionDurHrs = (Date.now() - sessionStart) / 3600000;
+            const efficiency = sessionDurHrs > 0 ? Math.min(Math.round((hrs / sessionDurHrs) * 100), 100) : 0;
+            
+            document.getElementById('scoreVal').textContent = Math.round((completed * 45) + (hrs * 12));
+            document.getElementById('focusVal').textContent = hrs.toFixed(1);
+            document.getElementById('resolveVal').textContent = completed;
+            document.getElementById('deepWorkCount').textContent = deepWork;
+            document.getElementById('efficiencyVal').textContent = efficiency + "%";
+            
+            const p = Math.min((hrs / 8) * 100, 100);
+            document.getElementById('goalBar').style.width = p + "%";
+            document.getElementById('goalPercent').textContent = Math.round(p) + "%";
+        };
+
+        // 5. Kanban Engine
+        window.allowDrop = (e) => e.preventDefault();
+        window.drag = (e, id) => e.dataTransfer.setData("text", id);
+        
+        window.drop = async (e, status) => {
+            e.preventDefault();
+            const id = e.dataTransfer.getData("text");
+            const task = tasks.find(t => t.id === id);
+            if (task && task.status !== status) {
+                if (activeId === id && status !== 'In-Progress') toggleTimer(id);
+                await saveToDb({ status, lastMoved: new Date().toISOString() }, id);
+                logActivity("BOARD_MOVE", `Transitioned Item to ${status}`);
+            }
+        };
+
+        const renderKanban = () => {
+            ['Proposed', 'In-Progress', 'Resolved', 'Completed'].forEach(status => {
+                const col = document.getElementById(`col-${status}`);
+                const count = document.getElementById(`count-${status}`);
+                const filtered = tasks.filter(t => t.status === status);
+                
+                count.textContent = filtered.length;
+                col.innerHTML = filtered.map(t => `
+                    <div draggable="true" ondragstart="drag(event, '${t.id}')" 
+                         class="ms-card p-4 rounded-sm cursor-grab active:cursor-grabbing hover:border-msBlue transition-all group relative">
+                        <div class="flex justify-between items-start mb-2">
+                            <span class="text-[9px] font-mono text-gray-400">#${t.id.slice(-4)}</span>
+                            <span class="text-[9px] px-2 py-0.5 rounded font-bold ${getPriorityColor(t.priority)}">${t.priority}</span>
+                        </div>
+                        <h4 class="text-xs font-semibold mb-1 truncate">${t.title}</h4>
+                        <div class="text-[9px] text-gray-400 mb-4">${t.area || 'General'}</div>
+                        
+                        <div class="flex justify-between items-center border-t dark:border-msBorderDark pt-3">
+                            <div class="flex space-x-2">
+                                <button onclick="openEditModal('${t.id}')" class="text-gray-300 hover:text-msBlue transition-colors"><i class="fas fa-pen text-[10px]"></i></button>
+                                <button onclick="deleteTask('${t.id}')" class="text-gray-300 hover:text-msError transition-colors"><i class="fas fa-trash text-[10px]"></i></button>
+                                ${status !== 'Completed' ? `<button onclick="completeDirectly('${t.id}')" class="text-gray-300 hover:text-msSuccess transition-colors"><i class="fas fa-check-circle text-[10px]"></i></button>` : ''}
+                            </div>
+                            <div class="flex items-center space-x-2">
+                                <span class="text-[10px] font-mono ${activeId === t.id ? 'text-msBlue font-bold animate-pulse' : 'text-gray-400'}">${formatTime(t.timeSpent || 0)}</span>
+                                ${status !== 'Completed' ? `
+                                    <button onclick="toggleTimer('${t.id}')" class="w-6 h-6 flex items-center justify-center rounded-full bg-gray-100 dark:bg-msBgDark hover:bg-msBlue hover:text-white transition-all shadow-sm">
+                                        <i class="fas ${activeId === t.id ? 'fa-pause' : 'fa-play'} text-[8px]"></i>
+                                    </button>
+                                ` : ''}
+                            </div>
+                        </div>
+                    </div>
+                `).join('');
+            });
+        };
+
+        // 6. Timer System
+        window.toggleTimer = (id) => {
+            if (activeId === id) {
+                clearInterval(timer);
+                activeId = null;
+                logActivity("TIMER_STOP", "Focus tracking suspended.");
+            } else {
+                if (activeId) toggleTimer(activeId);
+                activeId = id;
+                saveToDb({ status: 'In-Progress' }, id);
+                timer = setInterval(async () => {
+                    const task = tasks.find(t => t.id === id);
+                    if (task) {
+                        const newTime = (task.timeSpent || 0) + 1;
+                        if (dbMode === 'CLOUD') {
+                            await updateDoc(doc(getFirestore(), 'artifacts', typeof __app_id !== 'undefined' ? __app_id : 'default-app', 'users', user.uid, 'tasks', id), { timeSpent: newTime });
+                        } else {
+                            task.timeSpent = newTime;
+                            localStorage.setItem('dev_tasks_v2', JSON.stringify(tasks));
+                        }
+                    }
+                    if (Date.now() % 5000 < 1000) refreshUI(); 
+                }, 1000);
+                logActivity("TIMER_START", "Initialized high-precision telemetry.");
+            }
+            refreshUI();
+        };
+
+        window.completeDirectly = async (id) => {
+            if (activeId === id) toggleTimer(id);
+            await saveToDb({ status: 'Completed', resolvedAt: new Date().toISOString() }, id);
+            showToast("Work item resolved successfully.", "success");
+            logActivity("ITEM_RESOLVED", `Manually closed item ${id.slice(-4)}`);
+        };
+
+        // 7. Charts
+        const renderCharts = () => {
+            const isDark = document.documentElement.classList.contains('dark');
+            const color = isDark ? '#edebe9' : '#323130';
+            const grid = isDark ? '#323130' : '#edebe9';
+
+            const velCtx = document.getElementById('velocityChart');
+            if (velCtx) {
+                if (charts.vel) charts.vel.destroy();
+                charts.vel = new Chart(velCtx.getContext('2d'), {
+                    type: 'line',
+                    data: { labels: ['S', 'M', 'T', 'W', 'T', 'F', 'S'], datasets: [{ label: 'Focus Time', data: [1.2, 3.5, 2.8, 5.1, 3.9, 6.2, 1.5], borderColor: '#0078d4', backgroundColor: 'rgba(0,120,212,0.05)', fill: true, tension: 0.4 }] },
+                    options: { maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { grid: { color: grid }, ticks: { color } }, x: { grid: { display: false }, ticks: { color } } } }
+                });
+            }
+
+            const areaCtx = document.getElementById('areaChart');
+            if (areaCtx) {
+                if (charts.area) charts.area.destroy();
+                const areaData = tasks.reduce((acc, t) => { const a = t.area || 'General'; acc[a] = (acc[a] || 0) + (t.timeSpent || 0); return acc; }, {});
+                charts.area = new Chart(areaCtx.getContext('2d'), {
+                    type: 'bar',
+                    data: { labels: Object.keys(areaData), datasets: [{ data: Object.values(areaData).map(s => (s/3600).toFixed(1)), backgroundColor: '#0078d4' }] },
+                    options: { indexAxis: 'y', maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { title: { display: true, text: 'Hours', color }, grid: { color: grid }, ticks: { color } }, y: { grid: { display: false }, ticks: { color } } } }
+                });
+            }
+
+            const distCtx = document.getElementById('distChart');
+            if (distCtx) {
+                if (charts.dist) charts.dist.destroy();
+                const counts = tasks.reduce((acc, t) => { acc[t.priority] = (acc[t.priority] || 0) + 1; return acc; }, {});
+                charts.dist = new Chart(distCtx.getContext('2d'), {
+                    type: 'doughnut',
+                    data: { labels: Object.keys(counts), datasets: [{ data: Object.values(counts), backgroundColor: ['#d13438', '#ff8c00', '#0078d4', '#498205'], borderWidth: 0 }] },
+                    options: { maintainAspectRatio: false, plugins: { legend: { position: 'right', labels: { color, font: { size: 10 } } } } }
+                });
+            }
+        };
+
+        // 8. Modals
+        window.openModal = () => {
+            document.getElementById('modalTitle').textContent = "Create New Item";
+            document.getElementById('taskForm').reset();
+            document.getElementById('editId').value = "";
+            document.getElementById('taskModal').classList.remove('hidden');
+        };
+
+        window.openEditModal = (id) => {
+            const t = tasks.find(x => x.id === id);
+            if (!t) return;
+            document.getElementById('modalTitle').textContent = "Configure Work Item";
+            document.getElementById('editId').value = id;
+            document.getElementById('tTitle').value = t.title;
+            document.getElementById('tPriority').value = t.priority;
+            document.getElementById('tArea').value = t.area || "";
+            document.getElementById('taskModal').classList.remove('hidden');
+        };
+
+        window.closeModal = () => document.getElementById('taskModal').classList.add('hidden');
+
+        document.getElementById('taskForm').onsubmit = async (e) => {
+            e.preventDefault();
+            const editId = document.getElementById('editId').value;
+            const payload = {
+                title: document.getElementById('tTitle').value,
+                priority: document.getElementById('tPriority').value,
+                area: document.getElementById('tArea').value,
+                lastUpdated: new Date().toISOString()
+            };
+            await saveToDb(payload, editId || null);
+            closeModal();
+            showToast("Work item persistent.", "success");
+        };
+
+        window.deleteTask = async (id) => {
+            if (confirm("Delete this work item permanently?")) {
+                if (activeId === id) toggleTimer(id);
+                if (dbMode === 'CLOUD') {
+                    await deleteDoc(doc(getFirestore(), 'artifacts', typeof __app_id !== 'undefined' ? __app_id : 'default-app', 'users', user.uid, 'tasks', id));
+                } else {
+                    tasks = tasks.filter(t => t.id !== id);
+                    localStorage.setItem('dev_tasks_v2', JSON.stringify(tasks));
+                    refreshUI();
+                }
+                logActivity("ITEM_DELETED", `Purged item ${id.slice(-4)}`);
+            }
+        };
+
+        // 9. Utility
+        window.toggleTheme = () => {
+            document.documentElement.classList.toggle('dark');
+            renderCharts();
+        };
+
+        window.showToast = (msg, type) => {
+            const t = document.createElement('div');
+            t.className = `bg-gray-900 text-white px-5 py-3 rounded-sm shadow-2xl text-[11px] font-bold flex items-center transition-all duration-300 border-l-4 ${type === 'success' ? 'border-msSuccess' : 'border-msBlue'} animate-view`;
+            t.innerHTML = `<i class="fas fa-info-circle mr-3"></i> ${msg}`;
+            document.getElementById('toastContainer').appendChild(t);
+            setTimeout(() => { t.style.opacity = '0'; setTimeout(() => t.remove(), 300); }, 4000);
+        };
+
+        window.logActivity = (type, msg) => {
+            const feed = document.getElementById('activityFeedList');
+            if (!feed) return;
+            const item = document.createElement('div');
+            item.className = "p-4 flex items-start space-x-4 hover:bg-gray-50 dark:hover:bg-msBgDark transition-all";
+            item.innerHTML = `
+                <div class="mt-1 w-2 h-2 rounded-full bg-msBlue shadow-[0_0_8px_rgba(0,120,212,0.5)]"></div>
+                <div>
+                    <div class="flex items-center space-x-2">
+                        <span class="text-[10px] font-bold text-gray-400 font-mono">${new Date().toLocaleTimeString()}</span>
+                        <span class="text-[9px] font-black text-msBlue uppercase tracking-tighter">${type}</span>
+                    </div>
+                    <p class="text-xs mt-1 font-medium opacity-90">${msg}</p>
+                </div>
+            `;
+            feed.prepend(item);
+        };
+
+        const getPriorityColor = (p) => {
+            if (p === 'Critical') return 'bg-red-100 text-red-700';
+            if (p === 'High') return 'bg-orange-100 text-orange-700';
+            if (p === 'Medium') return 'bg-blue-100 text-blue-700';
+            return 'bg-gray-100 text-gray-600';
+        };
+
+        const formatTime = (s) => {
+            const h = Math.floor(s/3600);
+            const m = Math.floor((s%3600)/60);
+            const r = s%60;
+            return `${h.toString().padStart(2,'0')}:${m.toString().padStart(2,'0')}:${r.toString().padStart(2,'0')}`;
+        };
+
+        window.onload = initSystem;
+
+    </script>
+</body>
+</html>
